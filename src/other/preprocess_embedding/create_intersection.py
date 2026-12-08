@@ -25,7 +25,9 @@ def main():
         frame, _ = load_embedding(str(args.embedding_root / "all_genes" / name))
         missing = set(genes) - set(frame.index)
         if missing:
-            raise ValueError(f"{name} is missing {len(missing)} frozen intersection genes")
+            raise ValueError(
+                f"{name} is missing {len(missing)} frozen intersection genes"
+            )
         out = args.embedding_root / "intersect" / name
         out.mkdir(parents=True, exist_ok=True)
         frame.loc[genes].to_csv(out / f"{name}.csv", index=False, header=False)

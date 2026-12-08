@@ -10,6 +10,7 @@ import matplotlib.patches as mpatches
 from sklearn.decomposition import PCA
 from sklearn.cross_decomposition import CCA
 
+
 # Collect gene sets from raw embedding data
 def collect_gene_sets(mod_path):
     genes_dict = {}
@@ -134,9 +135,15 @@ def compute_similarity(emb1, emb2):
 
 if __name__ == "__main__":
     root = Path(__file__).resolve().parents[2]
-    parser = argparse.ArgumentParser(description="Compare gene coverage across embeddings.")
-    parser.add_argument("--embedding-root", type=Path, default=root / "data/embeddings/all_genes")
-    parser.add_argument("--out", type=Path, default=root / "results/tsvs/jaccard_genes.tsv")
+    parser = argparse.ArgumentParser(
+        description="Compare gene coverage across embeddings."
+    )
+    parser.add_argument(
+        "--embedding-root", type=Path, default=root / "data/embeddings/all_genes"
+    )
+    parser.add_argument(
+        "--out", type=Path, default=root / "results/tsvs/jaccard_genes.tsv"
+    )
     args = parser.parse_args()
     genes_dict = collect_gene_sets(str(args.embedding_root))
     genes_dict = {k: v for k, v in genes_dict.items() if "+" not in k}

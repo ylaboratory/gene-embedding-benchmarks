@@ -100,9 +100,7 @@ class TorchMLPClassifier(ClassifierMixin, BaseEstimator):
             train_indices = all_indices
             validation_indices = np.empty(0, dtype=np.int64)
 
-        train_indices = torch.as_tensor(
-            train_indices, dtype=torch.long, device=device
-        )
+        train_indices = torch.as_tensor(train_indices, dtype=torch.long, device=device)
         validation_indices = torch.as_tensor(
             validation_indices, dtype=torch.long, device=device
         )
@@ -124,9 +122,7 @@ class TorchMLPClassifier(ClassifierMixin, BaseEstimator):
 
         for epoch in range(int(self.max_iter)):
             self.model_.train()
-            order = train_indices[
-                torch.randperm(n_train, device=device)
-            ]
+            order = train_indices[torch.randperm(n_train, device=device)]
             epoch_loss = 0.0
             epoch_weight = 0.0
 
@@ -137,17 +133,14 @@ class TorchMLPClassifier(ClassifierMixin, BaseEstimator):
                 batch_weights = weight_tensor[batch_indices]
                 losses = criterion(logits, y_tensor[batch_indices])
                 data_loss = (
-                    (losses * batch_weights).sum()
-                    / batch_weights.sum().clamp_min(1e-12)
-                )
+                    losses * batch_weights
+                ).sum() / batch_weights.sum().clamp_min(1e-12)
                 l2_penalty = sum(
                     parameter.square().sum()
                     for name, parameter in self.model_.named_parameters()
                     if name.endswith("weight")
                 )
-                loss = data_loss + (
-                    float(self.alpha) * l2_penalty / (2.0 * n_train)
-                )
+                loss = data_loss + (float(self.alpha) * l2_penalty / (2.0 * n_train))
                 loss.backward()
                 optimizer.step()
 
@@ -163,12 +156,8 @@ class TorchMLPClassifier(ClassifierMixin, BaseEstimator):
 
             self.model_.eval()
             with torch.inference_mode():
-                validation_logits = self.model_(
-                    X_tensor[validation_indices]
-                ).squeeze(1)
-                validation_predictions = (
-                    validation_logits >= 0
-                ).to(torch.int64)
+                validation_logits = self.model_(X_tensor[validation_indices]).squeeze(1)
+                validation_predictions = (validation_logits >= 0).to(torch.int64)
                 validation_score = float(
                     (
                         validation_predictions
@@ -196,9 +185,7 @@ class TorchMLPClassifier(ClassifierMixin, BaseEstimator):
         self.classes_ = np.array([0, 1], dtype=np.int64)
         self.n_features_in_ = int(X.shape[1])
         self.loss_ = float(self.loss_curve_[-1])
-        self.best_validation_score_ = (
-            float(best_score) if self.early_stopping else None
-        )
+        self.best_validation_score_ = float(best_score) if self.early_stopping else None
         return self
 
     def predict_proba(self, X):
@@ -214,12 +201,8 @@ class TorchMLPClassifier(ClassifierMixin, BaseEstimator):
         batch_size = int(self.prediction_batch_size)
         with torch.inference_mode():
             for start in range(0, X.shape[0], batch_size):
-                batch = torch.from_numpy(
-                    X[start : start + batch_size]
-                ).to(device)
-                positive = torch.sigmoid(
-                    self.model_(batch).squeeze(1)
-                )
+                batch = torch.from_numpy(X[start : start + batch_size]).to(device)
+                positive = torch.sigmoid(self.model_(batch).squeeze(1))
                 probabilities.append(positive.cpu().numpy())
 
         positive = np.concatenate(probabilities)

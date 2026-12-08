@@ -18,7 +18,6 @@ import pandas as pd
 from sklearn.metrics import roc_auc_score
 from threadpoolctl import threadpool_limits
 
-
 METHODS = ("ANDES", "cos_sim")
 MODES = (("overlap", False), ("no_overlap", True))
 MIN_DISTINCT_GENES = 10
@@ -95,9 +94,7 @@ def read_matched_pairs(path: Path) -> List[Tuple[str, str]]:
             fields = line.rstrip("\n").split("\t")
             if len(fields) < 2:
                 raise ValueError(
-                    "Malformed matched-pair line {} in {}".format(
-                        line_number, path
-                    )
+                    "Malformed matched-pair line {} in {}".format(line_number, path)
                 )
             pairs.append((fields[0], fields[1]))
     if not pairs:
@@ -111,11 +108,7 @@ def make_temporal_new_vs_old_cohorts(
     matched_pairs: Sequence[Tuple[str, str]],
 ):
     """Build selected new-only queries and complete historical cohorts."""
-    mismatched = [
-        (term1, term2)
-        for term1, term2 in matched_pairs
-        if term1 != term2
-    ]
+    mismatched = [(term1, term2) for term1, term2 in matched_pairs if term1 != term2]
     if mismatched:
         raise ValueError(
             "--make-temporal-new-only-cohort requires term1 == term2 "
@@ -166,9 +159,7 @@ def find_embedding_files(embedding_dir: Path) -> Tuple[Path, Path]:
 
 def load_embedding(embedding_dir: Path):
     embedding_csv, gene_list_txt = find_embedding_files(embedding_dir)
-    vectors = np.loadtxt(
-        str(embedding_csv), delimiter=",", dtype=np.float32, ndmin=2
-    )
+    vectors = np.loadtxt(str(embedding_csv), delimiter=",", dtype=np.float32, ndmin=2)
     with gene_list_txt.open("r", encoding="utf-8") as handle:
         genes = [line.strip() for line in handle if line.strip()]
     if vectors.shape[0] != len(genes):
@@ -178,13 +169,11 @@ def load_embedding(embedding_dir: Path):
             )
         )
     if len(set(genes)) != len(genes):
-        raise ValueError(
-            "Duplicate gene IDs remain in {}".format(gene_list_txt)
-        )
+        raise ValueError("Duplicate gene IDs remain in {}".format(gene_list_txt))
     if not np.all(np.isfinite(vectors)):
-        raise ValueError("Embedding contains non-finite values: {}".format(
-            embedding_csv
-        ))
+        raise ValueError(
+            "Embedding contains non-finite values: {}".format(embedding_csv)
+        )
 
     norms = np.linalg.norm(vectors, axis=1)
     zero_norm = norms == 0
@@ -244,9 +233,7 @@ def background_indices(
     genes = set()
     for values in gene_sets.values():
         genes.update(values)
-    return sorted(
-        {gene_to_index[gene] for gene in genes if gene in gene_to_index}
-    )
+    return sorted({gene_to_index[gene] for gene in genes if gene in gene_to_index})
 
 
 def output_dir(
@@ -390,9 +377,7 @@ def run_mean_cosine_scores(
     terms2 = sorted(term2_indices)
     scores = pd.DataFrame(np.nan, index=terms1, columns=terms2)
 
-    term2_sets = {
-        term: set(indices) for term, indices in term2_indices.items()
-    }
+    term2_sets = {term: set(indices) for term, indices in term2_indices.items()}
     for term1 in terms1:
         indices1 = term1_indices[term1]
         set1 = set(indices1)
@@ -407,9 +392,7 @@ def run_mean_cosine_scores(
             indices2_list = list(indices2)
             centroid2 = normalized_vectors[indices2_list].mean(axis=0)
             # Bilinearity makes this exactly mean(cos(g1, g2)) over all pairs.
-            scores.loc[term1, term2] = float(
-                np.dot(centroid1, centroid2)
-            )
+            scores.loc[term1, term2] = float(np.dot(centroid1, centroid2))
     return scores
 
 
@@ -461,9 +444,7 @@ def matched_pair_ranks(
         rank = ranks.get(term2, np.nan)
         n_candidates = int(len(candidate_scores))
         if distinct:
-            n_term2 = len(
-                set(term2_indices[term2]).difference(term1_indices[term1])
-            )
+            n_term2 = len(set(term2_indices[term2]).difference(term1_indices[term1]))
         else:
             n_term2 = len(term2_indices[term2])
         if np.isfinite(rank):
@@ -540,21 +521,22 @@ def term_retrieval_aurocs(
             )
             continue
 
-        candidate_scores = pd.to_numeric(
-            scores.loc[term1], errors="coerce"
-        )
-        if mode == "no_overlap" and term1_indices is not None and term2_indices is not None:
+        candidate_scores = pd.to_numeric(scores.loc[term1], errors="coerce")
+        if (
+            mode == "no_overlap"
+            and term1_indices is not None
+            and term2_indices is not None
+        ):
             # Distinct-size placeholders remain rankable but are not AUROC scores.
             source = set(term1_indices[term1])
             candidate_scores = candidate_scores[
                 [
-                    len(set(term2_indices[term2]).difference(source)) >= MIN_DISTINCT_GENES
+                    len(set(term2_indices[term2]).difference(source))
+                    >= MIN_DISTINCT_GENES
                     for term2 in candidate_scores.index
                 ]
             ]
-        candidate_scores = candidate_scores[
-            np.isfinite(candidate_scores.to_numpy())
-        ]
+        candidate_scores = candidate_scores[np.isfinite(candidate_scores.to_numpy())]
         retained_terms = set(candidate_scores.index)
         retained_positives = positive_terms.intersection(retained_terms)
         n_positive = len(retained_positives)
@@ -568,10 +550,7 @@ def term_retrieval_aurocs(
             status = "no_negative_candidates"
         else:
             labels = np.asarray(
-                [
-                    int(term2 in positive_terms)
-                    for term2 in candidate_scores.index
-                ],
+                [int(term2 in positive_terms) for term2 in candidate_scores.index],
                 dtype=np.int8,
             )
             auroc = float(roc_auc_score(labels, candidate_scores.to_numpy()))
@@ -620,9 +599,7 @@ def summarize_ranks(
         rank_frame["rank"].notna()
         & (rank_frame["status"].isin(["ok", "below_distinct_min_size"]))
     ]
-    valid_term_aurocs = term_auroc_frame[
-        term_auroc_frame["AUROC"].notna()
-    ]
+    valid_term_aurocs = term_auroc_frame[term_auroc_frame["AUROC"].notna()]
     return pd.DataFrame(
         [
             {
@@ -637,9 +614,7 @@ def summarize_ranks(
                 "mean_rank": valid["rank"].mean(),
                 "median_rank": valid["rank"].median(),
                 "mean_reciprocal_rank": valid["reciprocal_rank"].mean(),
-                "mean_normalized_rank_score": valid[
-                    "normalized_rank_score"
-                ].mean(),
+                "mean_normalized_rank_score": valid["normalized_rank_score"].mean(),
                 "fraction_rank_1": (valid["rank"] == 1).mean(),
                 "fraction_rank_le_5": (valid["rank"] <= 5).mean(),
                 "n_term_aurocs_total": len(term_auroc_frame),
@@ -854,9 +829,7 @@ def main():
         flush=True,
     )
     if not term1_indices or not term2_indices:
-        raise ValueError(
-            "No retained matched terms for one or both gene-set databases"
-        )
+        raise ValueError("No retained matched terms for one or both gene-set databases")
 
     needs_andes = any(method == "ANDES" for method, _, _, _ in pending)
     similarity_matrix = None
@@ -954,9 +927,7 @@ def main():
             "dataset": args.dataset_name,
             "geneset1": str(geneset1_path),
             "geneset2": str(geneset2_path),
-            "temporal_new_only_cohort_created": (
-                args.make_temporal_new_only_cohort
-            ),
+            "temporal_new_only_cohort_created": (args.make_temporal_new_only_cohort),
             "temporal_cohort_operation": (
                 "geneset1[term] - geneset2[term] versus complete "
                 "geneset2[term]; both databases restricted to matched terms"
@@ -964,9 +935,7 @@ def main():
                 else None
             ),
             "temporal_cohort_counts_before_embedding_filter": (
-                temporal_cohort_counts
-                if args.make_temporal_new_only_cohort
-                else None
+                temporal_cohort_counts if args.make_temporal_new_only_cohort else None
             ),
             "matched_pairs": str(matched_pairs_path),
             "n_matched_pairs": len(matched_pairs),
@@ -1027,9 +996,7 @@ def main():
             flush=True,
         )
 
-    print(
-        "Finished task in {:.1f}s".format(time.time() - started), flush=True
-    )
+    print("Finished task in {:.1f}s".format(time.time() - started), flush=True)
 
 
 if __name__ == "__main__":

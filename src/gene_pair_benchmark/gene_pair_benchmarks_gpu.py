@@ -32,9 +32,7 @@ def main() -> None:
         raise ValueError("--n-jobs must be at least 1")
 
     rf_n_jobs = args.n_jobs
-    svm_cache_size_mb = float(
-        os.environ.get("GPU_SVM_CACHE_SIZE_MB", "8192")
-    )
+    svm_cache_size_mb = float(os.environ.get("GPU_SVM_CACHE_SIZE_MB", "8192"))
     original_make_model = benchmark.make_model
     original_run_model = benchmark.run_model
 
@@ -66,9 +64,7 @@ def main() -> None:
                         TorchMLPClassifier(
                             max_iter=model_args.mlp_max_iter,
                             early_stopping=model_args.mlp_early_stopping,
-                            validation_fraction=(
-                                model_args.mlp_validation_fraction
-                            ),
+                            validation_fraction=(model_args.mlp_validation_fraction),
                             random_state=seed,
                         ),
                     ),
@@ -88,9 +84,7 @@ def main() -> None:
         requested_n_jobs = model_args.n_jobs
         model_args.n_jobs = 1
         try:
-            return original_run_model(
-                model_name, model_args, *run_args, **run_kwargs
-            )
+            return original_run_model(model_name, model_args, *run_args, **run_kwargs)
         finally:
             model_args.n_jobs = requested_n_jobs
             gc.collect()

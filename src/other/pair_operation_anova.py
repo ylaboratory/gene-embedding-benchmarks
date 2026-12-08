@@ -14,7 +14,6 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
-
 REPO_ROOT = Path(__file__).resolve().parents[2]
 REVISION_ROOT = REPO_ROOT / "results" / "tsvs"
 OUTPUT_ROOT = REVISION_ROOT / "anova"
@@ -45,16 +44,24 @@ def load_input(data: pd.DataFrame) -> pd.DataFrame:
     # The manuscript's operation analysis compares individual embeddings only.
     results = results[~results["embedding"].str.contains("+", regex=False)].copy()
     if results["algorithm_family"].isna().any():
-        missing = sorted(results.loc[results["algorithm_family"].isna(), "embedding"].unique())
+        missing = sorted(
+            results.loc[results["algorithm_family"].isna(), "embedding"].unique()
+        )
         raise ValueError(f"Missing metadata for embeddings: {missing}")
     if results["embedding"].nunique() != 42:
         raise ValueError(
             f"Expected 42 individual embeddings; found {results['embedding'].nunique()}"
         )
-    if results.duplicated(["task", "operation", "embedding"]).any() or not results.groupby(
-        "embedding"
-    ).size().eq(len(TASKS) * len(OPERATIONS)).all():
-        raise ValueError("Each embedding must have all three human tasks and operations exactly once")
+    if (
+        results.duplicated(["task", "operation", "embedding"]).any()
+        or not results.groupby("embedding")
+        .size()
+        .eq(len(TASKS) * len(OPERATIONS))
+        .all()
+    ):
+        raise ValueError(
+            "Each embedding must have all three human tasks and operations exactly once"
+        )
     if not set(results["algorithm_family"]).issubset(ALGORITHM_FAMILIES):
         raise ValueError("Unrecognized algorithm family in operation analysis")
     if not np.isfinite(results["outer_AUC"]).all():
@@ -166,9 +173,7 @@ def design_row(task: str, operation: str, algorithm: str) -> np.ndarray:
 def marginal_vector(operation: str, algorithm: str | None = None) -> np.ndarray:
     algorithms = ALGORITHM_FAMILIES if algorithm is None else [algorithm]
     rows = [
-        design_row(task, operation, family)
-        for task in TASKS
-        for family in algorithms
+        design_row(task, operation, family) for task in TASKS for family in algorithms
     ]
     return np.mean(rows, axis=0)
 
@@ -185,8 +190,7 @@ def estimated_marginal_means(
 
     for scope, algorithm in scopes:
         vectors = {
-            operation: marginal_vector(operation, algorithm)
-            for operation in OPERATIONS
+            operation: marginal_vector(operation, algorithm) for operation in OPERATIONS
         }
         for operation, vector in vectors.items():
             estimate = float(vector @ beta)
@@ -234,9 +238,7 @@ def run(data: pd.DataFrame, out_root: Path = OUTPUT_ROOT) -> None:
     out_root.mkdir(parents=True, exist_ok=True)
     frame = load_input(data)
     x, term_slices = build_design(frame)
-    anova, beta, covariance, _, residual_df = factorial_anova(
-        frame, x, term_slices
-    )
+    anova, beta, covariance, _, residual_df = factorial_anova(frame, x, term_slices)
     emmeans, contrasts = estimated_marginal_means(beta, covariance, residual_df)
 
     frame.to_csv(
@@ -247,16 +249,16 @@ def run(data: pd.DataFrame, out_root: Path = OUTPUT_ROOT) -> None:
         sep="\t",
         index=False,
     )
-    emmeans.to_csv(
-        out_root / "gene_pair_operation_emmeans.tsv", sep="\t", index=False
-    )
+    emmeans.to_csv(out_root / "gene_pair_operation_emmeans.tsv", sep="\t", index=False)
     contrasts.to_csv(
         out_root / "gene_pair_operation_emm_contrasts.tsv",
         sep="\t",
         index=False,
     )
 
-    print(f"Wrote pooled operation analysis for {frame['embedding'].nunique()} embeddings")
+    print(
+        f"Wrote pooled operation analysis for {frame['embedding'].nunique()} embeddings"
+    )
     print(anova.to_string(index=False))
     print("\nOverall operation contrasts:")
     print(contrasts[contrasts["scope"].eq("overall")].to_string(index=False))

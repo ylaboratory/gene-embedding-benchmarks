@@ -33,7 +33,6 @@ from gene_level_common import (
     evaluate_study_stratified_predictions,
 )
 
-
 DEFAULT_C_VALUES = "0.1,1.0,10.0,100.0,1000.0"
 METRICS = ("AUC", "AUPRC", "AUPRC_adjusted", "PR@10")
 
@@ -158,7 +157,9 @@ def build_term_fold_data(term_splits, embedding_df):
             [term_splits[name] for name in train_splits], ignore_index=True
         )
         test_df = term_splits[test_split]
-        X_train, y_train, train_genes = get_xy(train_df, embedding_df, return_genes=True)
+        X_train, y_train, train_genes = get_xy(
+            train_df, embedding_df, return_genes=True
+        )
         X_test, y_test, test_genes = get_xy(test_df, embedding_df, return_genes=True)
         fold_data.append(
             {
@@ -264,7 +265,9 @@ def evaluate_param_grid_entry(model_name, params, fold_data, term, args):
     return aggregate, fold_records, fold_pr_curves, fold_predictions
 
 
-def train_and_evaluate_holdout(model_name, params, term_splits, embedding_df, term, args):
+def train_and_evaluate_holdout(
+    model_name, params, term_splits, embedding_df, term, args
+):
     train_df = pd.concat(
         [term_splits["fold1"], term_splits["fold2"], term_splits["fold3"]],
         ignore_index=True,
@@ -287,7 +290,9 @@ def train_and_evaluate_holdout(model_name, params, term_splits, embedding_df, te
         holdout_eval_time = time.time() - eval_start
         status = "skipped"
     else:
-        seed = stable_seed(args.random_state, model_name, term, params_to_key(params), "holdout")
+        seed = stable_seed(
+            args.random_state, model_name, term, params_to_key(params), "holdout"
+        )
         model = make_model(model_name, params, args, seed)
         model.fit(X_train, y_train)
         eval_start = time.time()
@@ -556,9 +561,7 @@ def main():
             "min_class_count_per_fold": args.min_class_count_per_fold,
             "holdout_genes": args.holdout_genes,
             "AUPRC_baseline_definition": "n_pos / (n_pos + n_neg)",
-            "AUPRC_adjusted_definition": (
-                "log2(AUPRC / AUPRC_baseline)"
-            ),
+            "AUPRC_adjusted_definition": ("log2(AUPRC / AUPRC_baseline)"),
         },
     }
 

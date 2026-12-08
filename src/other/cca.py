@@ -61,8 +61,12 @@ def align_embeddings(gene_lists, embeddings):
 
 def main():
     root = Path(__file__).resolve().parents[2]
-    parser = argparse.ArgumentParser(description="Compare PCA-reduced gene embeddings by CCA.")
-    parser.add_argument("--embedding-root", type=Path, default=root / "data/embeddings/intersect")
+    parser = argparse.ArgumentParser(
+        description="Compare PCA-reduced gene embeddings by CCA."
+    )
+    parser.add_argument(
+        "--embedding-root", type=Path, default=root / "data/embeddings/intersect"
+    )
     parser.add_argument("--out", type=Path, default=root / "results/tsvs/cca_pca10.tsv")
     parser.add_argument("--n-components", type=int, default=10)
     args = parser.parse_args()
@@ -83,7 +87,9 @@ def main():
             matrix[i, j] = score
             matrix[j, i] = score
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    pd.DataFrame(matrix, index=names, columns=names).to_csv(args.out, sep="\t", index_label="embedding")
+    pd.DataFrame(matrix, index=names, columns=names).to_csv(
+        args.out, sep="\t", index_label="embedding"
+    )
     print(f"Saved {args.out}")
 
 

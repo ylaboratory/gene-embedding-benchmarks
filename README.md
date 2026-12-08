@@ -43,7 +43,7 @@ Each embedding folder must contain one headerless numeric CSV and one TXT file w
 
 ### Hardware requirements
 
-The software runs on most Unix-like operating systems. All analyses can be run on a standard workstation or HPC node. The primary SVM runs use an NVIDIA GPU with RAPIDS cuML; CPU SVMs are also available. Gene-set benchmarks and statistical summaries run on the CPU. Runs use eight CPU threads by default.
+The software runs on most Unix-like operating systems. All analyses can be run on a standard workstation or HPC node. The primary SVM runs use an NVIDIA GPU with RAPIDS cuML; CPU SVMs settings are also available. Gene-set benchmarks and statistical summaries run on the CPU. Runs use eight CPU threads by default.
 
 ### Software dependencies
 

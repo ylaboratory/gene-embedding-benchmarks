@@ -14,7 +14,6 @@ from sklearn.metrics import (
     roc_auc_score,
 )
 
-
 SPLIT_NAMES = ("fold1", "fold2", "fold3", "holdout")
 STUDY_EVAL_SPLITS = (
     "holdout_relative_understudied",
@@ -125,7 +124,11 @@ def _load_legacy_splits(cv_fold1_pkl, cv_fold2_pkl, cv_fold3_pkl, holdout_pkl):
     terms = list(holdout_dict.keys())
     term_splits = {}
     for term in terms:
-        if term not in cv_fold1_dict or term not in cv_fold2_dict or term not in cv_fold3_dict:
+        if (
+            term not in cv_fold1_dict
+            or term not in cv_fold2_dict
+            or term not in cv_fold3_dict
+        ):
             raise KeyError(f"Term {term} is missing from one or more CV fold files")
         term_splits[term] = {
             "fold1": _coerce_split_df(cv_fold1_dict[term]),
@@ -166,7 +169,9 @@ def _load_schema_v2_splits(payload):
     )
     raw_global_splits = payload.get("splits", {})
     global_splits = {
-        split_name: [str(gene) for gene in (_split_value(raw_global_splits, split_name) or [])]
+        split_name: [
+            str(gene) for gene in (_split_value(raw_global_splits, split_name) or [])
+        ]
         for split_name in SPLIT_NAMES
     }
 
@@ -294,7 +299,11 @@ def get_xy(df, embedding_df, return_genes=False):
         df = _coerce_split_df(df)
         filtered = df[df["gene"].isin(embedding_df.index)].reset_index(drop=True)
         genes = filtered["gene"].tolist()
-        X = embedding_df.loc[genes].to_numpy() if genes else np.empty((0, embedding_df.shape[1]))
+        X = (
+            embedding_df.loc[genes].to_numpy()
+            if genes
+            else np.empty((0, embedding_df.shape[1]))
+        )
         y = filtered["result"].to_numpy(dtype=int)
 
     if return_genes:
@@ -459,8 +468,7 @@ def bootstrap_ci(y_true, y_scores, n_bootstrap=1000, random_state=0, k=10):
 
 def _empty_ci(values):
     return {
-        metric: {"low": np.nan, "high": np.nan, "n_bootstrap": 0}
-        for metric in values
+        metric: {"low": np.nan, "high": np.nan, "n_bootstrap": 0} for metric in values
     }
 
 
@@ -642,7 +650,9 @@ def select_best_record(records, metric_order=("AUC", "AUPRC", "PR@10")):
         return None
 
     for metric in metric_order:
-        finite = [record for record in records if np.isfinite(record.get(metric, np.nan))]
+        finite = [
+            record for record in records if np.isfinite(record.get(metric, np.nan))
+        ]
         if finite:
             return max(finite, key=lambda record: record[metric])
     return records[0]

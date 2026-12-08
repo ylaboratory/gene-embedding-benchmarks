@@ -6,10 +6,17 @@ import os
 from pathlib import Path
 import tempfile
 
-
 _GROUPS = (
     ("GENEPT-MODEL3", "NODE2VEC"),
-    ("NODE2VEC", "T5", "EVO2", "GENEPT-MODEL3", "FROGS-ARCHS4", "SCGPT-HUMAN", "MUT2VEC"),
+    (
+        "NODE2VEC",
+        "T5",
+        "EVO2",
+        "GENEPT-MODEL3",
+        "FROGS-ARCHS4",
+        "SCGPT-HUMAN",
+        "MUT2VEC",
+    ),
     ("NODE2VEC", "T5", "EVO2", "FROGS-ARCHS4", "SCGPT-HUMAN", "MUT2VEC"),
 )
 FUSIONS = {
@@ -43,7 +50,11 @@ def ensure_embedding(embedding_root, scope, name):
     """Reuse an embedding or build a fusion on its components' common genes."""
     folder = Path(embedding_root) / scope / name
     csvs, txts = _files(folder)
-    if len(csvs) == len(txts) == 1 and csvs[0].stat().st_size and txts[0].stat().st_size:
+    if (
+        len(csvs) == len(txts) == 1
+        and csvs[0].stat().st_size
+        and txts[0].stat().st_size
+    ):
         return folder
     if name not in FUSIONS:
         raise FileNotFoundError(
@@ -109,13 +120,32 @@ def ensure_embedding(embedding_root, scope, name):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--scope", choices=("intersect", "all_genes", "both"), default="both")
-    parser.add_argument("--embedding", nargs="+", metavar="NAME", default=list(FUSIONS),
-                        help="Default: all six canonical fusions")
-    parser.add_argument("--data-root", type=Path,
-                        default=Path(os.environ.get("BENCHMARK_DATA_ROOT", Path(__file__).resolve().parents[1] / "data")))
-    parser.add_argument("--embedding-root", "--embeddings-root", type=Path,
-                        default=os.environ.get("BENCHMARK_EMBEDDING_ROOT"), help="Default: DATA_ROOT/embeddings")
+    parser.add_argument(
+        "--scope", choices=("intersect", "all_genes", "both"), default="both"
+    )
+    parser.add_argument(
+        "--embedding",
+        nargs="+",
+        metavar="NAME",
+        default=list(FUSIONS),
+        help="Default: all six canonical fusions",
+    )
+    parser.add_argument(
+        "--data-root",
+        type=Path,
+        default=Path(
+            os.environ.get(
+                "BENCHMARK_DATA_ROOT", Path(__file__).resolve().parents[1] / "data"
+            )
+        ),
+    )
+    parser.add_argument(
+        "--embedding-root",
+        "--embeddings-root",
+        type=Path,
+        default=os.environ.get("BENCHMARK_EMBEDDING_ROOT"),
+        help="Default: DATA_ROOT/embeddings",
+    )
     args = parser.parse_args()
     unknown = [name for name in args.embedding if name not in FUSIONS]
     if unknown:

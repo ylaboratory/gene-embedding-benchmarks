@@ -64,7 +64,9 @@ def parse_hidden_layer_sizes(text):
         raw = raw.strip()
         if not raw:
             continue
-        sizes.append(tuple(int(value.strip()) for value in raw.split(",") if value.strip()))
+        sizes.append(
+            tuple(int(value.strip()) for value in raw.split(",") if value.strip())
+        )
     return sizes
 
 
@@ -119,7 +121,11 @@ def safe_binary_metrics(y_true, y_scores, k=10):
 def make_pr_curve(y_true, y_scores):
     y_true = np.asarray(y_true, dtype=int)
     y_scores = np.asarray(y_scores, dtype=float)
-    if y_true.size == 0 or not np.all(np.isfinite(y_scores)) or np.sum(y_true == 1) == 0:
+    if (
+        y_true.size == 0
+        or not np.all(np.isfinite(y_scores))
+        or np.sum(y_true == 1) == 0
+    ):
         return pd.DataFrame(columns=["precision", "recall", "threshold"])
 
     precision, recall, thresholds = precision_recall_curve(y_true, y_scores)
@@ -213,8 +219,12 @@ def paired_wilcoxon_comparisons(fold_df, metrics):
                         "model_b": model_b,
                         "metric": metric,
                         "n_pairs": int(len(paired)),
-                        "model_a_mean": float(paired[model_a].mean()) if len(paired) else np.nan,
-                        "model_b_mean": float(paired[model_b].mean()) if len(paired) else np.nan,
+                        "model_a_mean": (
+                            float(paired[model_a].mean()) if len(paired) else np.nan
+                        ),
+                        "model_b_mean": (
+                            float(paired[model_b].mean()) if len(paired) else np.nan
+                        ),
                         "mean_difference_a_minus_b": (
                             float((paired[model_a] - paired[model_b]).mean())
                             if len(paired)
@@ -279,9 +289,7 @@ def prepare_cv_splits_after_filtering(
         y_train = y[train_idx]
 
         valid_inner_splits = []
-        for inner_fold, (train_master, val_master) in enumerate(
-            splits["inner_splits"]
-        ):
+        for inner_fold, (train_master, val_master) in enumerate(splits["inner_splits"]):
             inner_train_idx = [
                 master_to_train[idx] for idx in train_master if idx in master_to_train
             ]
@@ -361,7 +369,9 @@ def build_param_grid(args, model_name):
 
     if model_name == "mlp":
         return {
-            "mlp__hidden_layer_sizes": parse_hidden_layer_sizes(args.mlp_hidden_layer_sizes),
+            "mlp__hidden_layer_sizes": parse_hidden_layer_sizes(
+                args.mlp_hidden_layer_sizes
+            ),
             "mlp__alpha": parse_float_list(args.mlp_alpha),
             "mlp__learning_rate_init": parse_float_list(args.mlp_learning_rate_init),
         }
@@ -492,7 +502,8 @@ def run_model(model_name, args, X, y, filtered_pairs, idx_master, prepared_cv_sp
                 y_outer,
                 outer_scores,
                 n_bootstrap=args.n_bootstrap,
-                random_state=args.random_state + stable_int(model_name, fold, "outer_ci"),
+                random_state=args.random_state
+                + stable_int(model_name, fold, "outer_ci"),
                 k=args.pr_k,
             )
             record = {
@@ -696,9 +707,7 @@ def evaluate_stratified_outer_predictions(cv_splits, model_payloads, args):
                         pooled_predictions.setdefault(
                             (stratification, subset, model_name), []
                         ).append(
-                            subset_predictions[
-                                ["master_idx", "y_true", "y_score"]
-                            ]
+                            subset_predictions[["master_idx", "y_true", "y_score"]]
                         )
 
     detailed = pd.DataFrame(rows)
@@ -709,9 +718,7 @@ def evaluate_stratified_outer_predictions(cv_splits, model_payloads, args):
     for (stratification, subset, model_name), group in detailed.groupby(
         ["stratification", "subset", "model"], sort=False
     ):
-        pooled_frames = pooled_predictions.get(
-            (stratification, subset, model_name), []
-        )
+        pooled_frames = pooled_predictions.get((stratification, subset, model_name), [])
         if pooled_frames:
             pooled = pd.concat(pooled_frames, ignore_index=True).drop_duplicates(
                 "master_idx"
@@ -808,9 +815,13 @@ def parse_args():
         default="sum",
         help="How to combine pair embeddings",
     )
-    parser.add_argument("-d", "--out-root", required=True, help="Directory to save results")
+    parser.add_argument(
+        "-d", "--out-root", required=True, help="Directory to save results"
+    )
     parser.add_argument("-s", "--suffix", help="Suffix for output CSV")
-    parser.add_argument("--cv-pkl", required=True, help="Path to nested CV splits pickle file")
+    parser.add_argument(
+        "--cv-pkl", required=True, help="Path to nested CV splits pickle file"
+    )
     parser.add_argument(
         "--models",
         nargs="+",
@@ -827,7 +838,9 @@ def parse_args():
     parser.add_argument("--mlp-learning-rate-init", default="0.001")
     parser.add_argument("--mlp-max-iter", type=int, default=300)
     parser.add_argument("--mlp-validation-fraction", type=float, default=0.1)
-    parser.add_argument("--no-mlp-early-stopping", dest="mlp_early_stopping", action="store_false")
+    parser.add_argument(
+        "--no-mlp-early-stopping", dest="mlp_early_stopping", action="store_false"
+    )
     parser.set_defaults(mlp_early_stopping=True)
     parser.add_argument("--n-jobs", type=int, default=N_JOBS)
     parser.add_argument("--n-bootstrap", type=int, default=1000)
@@ -969,12 +982,16 @@ def main():
         "ortholog_homology",
         "training_homology",
     ):
-        detail_subset = stratified_details[
-            stratified_details["stratification"] == stratification
-        ] if not stratified_details.empty else pd.DataFrame()
-        summary_subset = stratified_summary[
-            stratified_summary["stratification"] == stratification
-        ] if not stratified_summary.empty else pd.DataFrame()
+        detail_subset = (
+            stratified_details[stratified_details["stratification"] == stratification]
+            if not stratified_details.empty
+            else pd.DataFrame()
+        )
+        summary_subset = (
+            stratified_summary[stratified_summary["stratification"] == stratification]
+            if not stratified_summary.empty
+            else pd.DataFrame()
+        )
         if detail_subset.empty:
             continue
         detail_csv = os.path.join(
@@ -1011,9 +1028,7 @@ def main():
             "min_inner_class_count": args.min_inner_class_count,
             "min_valid_inner_folds": args.min_valid_inner_folds,
             "AUPRC_baseline_definition": "n_pos / (n_pos + n_neg)",
-            "AUPRC_adjusted_definition": (
-                "log2(AUPRC / AUPRC_baseline)"
-            ),
+            "AUPRC_adjusted_definition": ("log2(AUPRC / AUPRC_baseline)"),
         },
         "orig_pos_pairs": orig_pos,
         "filtered_pos_pairs": filtered_pos,

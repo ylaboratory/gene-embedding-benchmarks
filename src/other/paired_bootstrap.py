@@ -12,7 +12,6 @@ import warnings
 import numpy as np
 import pandas as pd
 
-
 REPO_ROOT = Path(__file__).resolve().parents[2]
 FUSION_CHAINS = [
     "GENEPT-MODEL3+NODE2VEC",
@@ -39,7 +38,13 @@ except ImportError:
     njit = None
 
 
-def _metrics_loop(weights: np.ndarray, order: np.ndarray, starts: np.ndarray, labels: np.ndarray, k: int) -> np.ndarray:
+def _metrics_loop(
+    weights: np.ndarray,
+    order: np.ndarray,
+    starts: np.ndarray,
+    labels: np.ndarray,
+    k: int,
+) -> np.ndarray:
     result = np.empty((len(weights), 4))
     for row in range(len(weights)):
         cumulative_positive, cumulative_negative = 0.0, 0.0
@@ -145,7 +150,9 @@ def bootstrap_group(
             raise ValueError("Bootstrap observations or labels are not aligned")
         prepared[name] = score_groups(labels, frame["y_score"].to_numpy())
     unit_weights = np.ones((1, len(labels)), dtype=float)
-    points = {name: weighted_metrics(unit_weights, g, k)[0] for name, g in prepared.items()}
+    points = {
+        name: weighted_metrics(unit_weights, g, k)[0] for name, g in prepared.items()
+    }
     draws = {name: np.empty((n_bootstrap, 4)) for name in frames}
     rng = np.random.default_rng(seed)
     for start in range(0, n_bootstrap, 48):
@@ -195,9 +202,15 @@ def bootstrap_context(
     for embedding in embeddings:
         for candidate in operations:
             directory = root / task / scope / embedding / candidate
-            paths = [path for path in directory.glob("*_results.pkl") if not path.is_symlink()]
+            paths = [
+                path
+                for path in directory.glob("*_results.pkl")
+                if not path.is_symlink()
+            ]
             if len(paths) != 1:
-                raise ValueError(f"Expected one prediction file in {directory}, found {len(paths)}")
+                raise ValueError(
+                    f"Expected one prediction file in {directory}, found {len(paths)}"
+                )
             with paths[0].open("rb") as handle:
                 saved = pickle.load(handle)
             pr_k.add(int(saved.get("settings", {}).get("pr_k", 10)))
@@ -208,7 +221,9 @@ def bootstrap_context(
                     rows = pd.DataFrame(payload["rows"])
                     aucs = pd.to_numeric(rows["outer_AUC"], errors="coerce")
                     if len(aucs) != 3 or not np.isfinite(aucs).all():
-                        warnings.warn(f"No three-fold AUROC for {directory}, {classifier}")
+                        warnings.warn(
+                            f"No three-fold AUROC for {directory}, {classifier}"
+                        )
                         continue
                     mean_auroc = float(aucs.mean())
                     # Keep the first operation on ties; selection is fixed during bootstrap.
@@ -221,7 +236,9 @@ def bootstrap_context(
                 if len(predictions) != 3 or any(
                     frame["y_true"].nunique() != 2 for frame in predictions.values()
                 ):
-                    warnings.warn(f"No three-fold bootstrap for {directory}, {classifier}")
+                    warnings.warn(
+                        f"No three-fold bootstrap for {directory}, {classifier}"
+                    )
                     continue
                 models.setdefault(classifier, {})[embedding] = predictions
                 selected_operations[key] = candidate
@@ -234,11 +251,16 @@ def bootstrap_context(
         raise ValueError("Precision-at-k requires positive k")
     summaries, comparisons = [], []
     for classifier, by_embedding in models.items():
-        print(f"  {task}/{scope}/{operation}: {classifier}, {len(by_embedding)} embeddings", flush=True)
+        print(
+            f"  {task}/{scope}/{operation}: {classifier}, {len(by_embedding)} embeddings",
+            flush=True,
+        )
         names = sorted(by_embedding)
         folds = sorted(set.intersection(*(set(v) for v in by_embedding.values())))
         if len(folds) != 3:
-            raise ValueError(f"Expected three outer folds: {context}, {classifier}, {folds}")
+            raise ValueError(
+                f"Expected three outer folds: {context}, {classifier}, {folds}"
+            )
         own_points = {name: [] for name in names}
         own_draws = {name: [] for name in names}
         fold_frames, fold_points, fold_draws = {}, {}, {}
@@ -250,8 +272,11 @@ def bootstrap_context(
                 identical.setdefault(fingerprint, {})[name] = frame
             for fingerprint, group in identical.items():
                 points, draws = bootstrap_group(
-                    group, n_bootstrap,
-                    stable_seed(task, scope, operation, classifier, fold, fingerprint.hex()),
+                    group,
+                    n_bootstrap,
+                    stable_seed(
+                        task, scope, operation, classifier, fold, fingerprint.hex()
+                    ),
                     k,
                 )
                 for name in group:
@@ -265,20 +290,28 @@ def bootstrap_context(
             point = np.mean(own_points[name], axis=0)
             draws = np.mean(own_draws[name], axis=0)
             intervals = np.quantile(draws, [0.025, 0.975], axis=0)
-            summaries.append({
-                **context, "classifier": classifier, "embedding": name,
-                "selected_operation": selected_operations[classifier, name],
-                "AUROC": selected_aurocs.get((classifier, name), point[0]),
-                "AUROC_CI95_low": intervals[0, 0],
-                "AUROC_CI95_high": intervals[1, 0],
-                "adjusted_AUPRC": point[1], "adjusted_AUPRC_CI95_low": intervals[0, 1],
-                "adjusted_AUPRC_CI95_high": intervals[1, 1],
-                "AUPRC": point[2], "AUPRC_CI95_low": intervals[0, 2],
-                "AUPRC_CI95_high": intervals[1, 2],
-                "PR@10": point[3], "PR@10_CI95_low": intervals[0, 3],
-                "PR@10_CI95_high": intervals[1, 3],
-                "n_outer_folds": len(folds), "bootstrap_replicates": n_bootstrap,
-            })
+            summaries.append(
+                {
+                    **context,
+                    "classifier": classifier,
+                    "embedding": name,
+                    "selected_operation": selected_operations[classifier, name],
+                    "AUROC": selected_aurocs.get((classifier, name), point[0]),
+                    "AUROC_CI95_low": intervals[0, 0],
+                    "AUROC_CI95_high": intervals[1, 0],
+                    "adjusted_AUPRC": point[1],
+                    "adjusted_AUPRC_CI95_low": intervals[0, 1],
+                    "adjusted_AUPRC_CI95_high": intervals[1, 1],
+                    "AUPRC": point[2],
+                    "AUPRC_CI95_low": intervals[0, 2],
+                    "AUPRC_CI95_high": intervals[1, 2],
+                    "PR@10": point[3],
+                    "PR@10_CI95_low": intervals[0, 3],
+                    "PR@10_CI95_high": intervals[1, 3],
+                    "n_outer_folds": len(folds),
+                    "bootstrap_replicates": n_bootstrap,
+                }
+            )
         if not paired_comparisons:
             continue
         for name_1, name_2 in combinations(names, 2):
@@ -298,15 +331,23 @@ def bootstrap_context(
                     points, draws = fold_points[fold], fold_draws[fold]
                 else:
                     points, draws = bootstrap_group(
-                        aligned, n_bootstrap,
-                        stable_seed(task, scope, operation, classifier, fold, name_1, name_2),
+                        aligned,
+                        n_bootstrap,
+                        stable_seed(
+                            task, scope, operation, classifier, fold, name_1, name_2
+                        ),
                         k,
                     )
                 paired_points.append([points[name_1], points[name_2]])
                 paired_draws.append(draws[name_1] - draws[name_2])
-                observation_counts += [int((labels == 1).sum()), int((labels == 0).sum())]
+                observation_counts += [
+                    int((labels == 1).sum()),
+                    int((labels == 0).sum()),
+                ]
             if len(paired_points) != 3:
-                warnings.warn(f"Insufficient shared observations: {context}, {name_1}, {name_2}")
+                warnings.warn(
+                    f"Insufficient shared observations: {context}, {name_1}, {name_2}"
+                )
                 continue
             means = np.mean(paired_points, axis=0)
             differences = np.mean(paired_draws, axis=0)
@@ -314,23 +355,34 @@ def bootstrap_context(
                 difference = means[0, index] - means[1, index]
                 low, high = np.quantile(differences[:, index], [0.025, 0.975])
                 centered = differences[:, index] - difference
-                p_value = (1 + int((np.abs(centered) >= abs(difference)).sum())) / (n_bootstrap + 1)
-                comparisons.append({
-                    **context, "classifier": classifier, "metric": metric,
-                    "comparison_family": family,
-                    "embedding_1": name_1, "embedding_2": name_2,
-                    "operation_1": selected_operations[classifier, name_1],
-                    "operation_2": selected_operations[classifier, name_2],
-                    "embedding_1_mean": means[0, index],
-                    "embedding_2_mean": means[1, index],
-                    "mean_difference": difference, "difference_CI95_low": low,
-                    "difference_CI95_high": high, "p_value": p_value,
-                    "n_paired_observations": int(observation_counts.sum()),
-                    "n_positive": int(observation_counts[0]), "n_negative": int(observation_counts[1]),
-                    "n_outer_folds": len(folds), "bootstrap_replicates": n_bootstrap,
-                    "test": "two-sided centered paired bootstrap",
-                    "pairing": "shared observations within each fold; equal-weight fold means",
-                })
+                p_value = (1 + int((np.abs(centered) >= abs(difference)).sum())) / (
+                    n_bootstrap + 1
+                )
+                comparisons.append(
+                    {
+                        **context,
+                        "classifier": classifier,
+                        "metric": metric,
+                        "comparison_family": family,
+                        "embedding_1": name_1,
+                        "embedding_2": name_2,
+                        "operation_1": selected_operations[classifier, name_1],
+                        "operation_2": selected_operations[classifier, name_2],
+                        "embedding_1_mean": means[0, index],
+                        "embedding_2_mean": means[1, index],
+                        "mean_difference": difference,
+                        "difference_CI95_low": low,
+                        "difference_CI95_high": high,
+                        "p_value": p_value,
+                        "n_paired_observations": int(observation_counts.sum()),
+                        "n_positive": int(observation_counts[0]),
+                        "n_negative": int(observation_counts[1]),
+                        "n_outer_folds": len(folds),
+                        "bootstrap_replicates": n_bootstrap,
+                        "test": "two-sided centered paired bootstrap",
+                        "pairing": "shared observations within each fold; equal-weight fold means",
+                    }
+                )
     compared = pd.DataFrame(comparisons)
     if not compared.empty:
         compared["p_value_bh"] = compared.groupby(
@@ -338,9 +390,9 @@ def bootstrap_context(
         )["p_value"].transform(bh)
     summary = pd.DataFrame(summaries)
     if not summary.empty:
-        summary["rank"] = summary.groupby(
-            ["task", "scope", "operation", "classifier"]
-        )["AUROC"].rank(ascending=False, method="average")
+        summary["rank"] = summary.groupby(["task", "scope", "operation", "classifier"])[
+            "AUROC"
+        ].rank(ascending=False, method="average")
     return summary, compared
 
 
@@ -349,9 +401,13 @@ def main() -> None:
     parser.add_argument("--raw-root", type=Path, default=REPO_ROOT / "results/raw")
     parser.add_argument("--out-root", type=Path, default=REPO_ROOT / "results/tsvs")
     parser.add_argument("--task", required=True, choices=["ng", "sl", "tf", "pombe_ng"])
-    parser.add_argument("--scope", default="intersect", choices=["intersect", "all_genes"])
     parser.add_argument(
-        "--operation", default="concat", choices=["concat", "product", "sum", "best"],
+        "--scope", default="intersect", choices=["intersect", "all_genes"]
+    )
+    parser.add_argument(
+        "--operation",
+        default="concat",
+        choices=["concat", "product", "sum", "best"],
         help="best selects each embedding/classifier's saved mean outer-fold AUROC winner, fixed during bootstrap.",
     )
     parser.add_argument("--embeddings", nargs="+", required=True)
@@ -359,14 +415,21 @@ def main() -> None:
     parser.add_argument("--paired-comparisons", action="store_true")
     args = parser.parse_args()
     summary, compared = bootstrap_context(
-        args.raw_root / "gene_pair", args.task, args.scope, args.operation,
-        args.embeddings, args.n_bootstrap, args.paired_comparisons,
+        args.raw_root / "gene_pair",
+        args.task,
+        args.scope,
+        args.operation,
+        args.embeddings,
+        args.n_bootstrap,
+        args.paired_comparisons,
     )
     args.out_root.mkdir(parents=True, exist_ok=True)
     stem = f"gene_pair_{args.task}_{args.scope}_{args.operation}_bootstrap"
     summary.to_csv(args.out_root / f"{stem}_summary.tsv", sep="\t", index=False)
     if not compared.empty:
-        compared.to_csv(args.out_root / f"{stem}_comparisons.tsv", sep="\t", index=False)
+        compared.to_csv(
+            args.out_root / f"{stem}_comparisons.tsv", sep="\t", index=False
+        )
 
 
 if __name__ == "__main__":

@@ -29,7 +29,6 @@ from gene_level_common import (
     stable_seed,
 )
 
-
 METRICS = ("AUC", "AUPRC", "AUPRC_adjusted", "PR@10")
 
 
@@ -96,7 +95,9 @@ def parse_hidden_layer_specs(text):
         raw_spec = raw_spec.strip()
         if not raw_spec:
             continue
-        specs.append(tuple(int(value.strip()) for value in raw_spec.split(",") if value.strip()))
+        specs.append(
+            tuple(int(value.strip()) for value in raw_spec.split(",") if value.strip())
+        )
     return specs
 
 
@@ -138,7 +139,9 @@ def make_mlp(params, args, seed):
 def split_genes(split_data, split_names):
     genes = set()
     for split_name in split_names:
-        genes.update(str(gene) for gene in split_data["global_splits"].get(split_name, []))
+        genes.update(
+            str(gene) for gene in split_data["global_splits"].get(split_name, [])
+        )
 
     if genes:
         return sorted(genes)
@@ -157,7 +160,11 @@ def build_label_matrix(
     split_names,
     drop_unlabeled_rows=False,
 ):
-    genes = [gene for gene in split_genes(split_data, split_names) if gene in embedding_df.index]
+    genes = [
+        gene
+        for gene in split_genes(split_data, split_names)
+        if gene in embedding_df.index
+    ]
     gene_to_row = {gene: idx for idx, gene in enumerate(genes)}
     X = (
         embedding_df.loc[genes].to_numpy()
@@ -486,7 +493,9 @@ def final_holdout_eval(best_params, split_data, embedding_df, terms, args):
         scores = np.full(holdout["y"].shape, np.nan)
         status = "skipped"
     else:
-        seed = stable_seed(args.random_state, "mlp", params_to_key(best_params), "holdout")
+        seed = stable_seed(
+            args.random_state, "mlp", params_to_key(best_params), "holdout"
+        )
         model = make_mlp(best_params, args, seed)
         model.fit(train["X"], train["y"])
         eval_start = time.time()
@@ -644,7 +653,9 @@ def main():
         raise RuntimeError("No MLP hyperparameter settings were evaluated")
 
     best_payload = param_payloads[best_record["params"]]
-    holdout = final_holdout_eval(best_payload["params"], split_data, embedding_df, terms, args)
+    holdout = final_holdout_eval(
+        best_payload["params"], split_data, embedding_df, terms, args
+    )
 
     holdout_predictions = holdout["predictions"]
     prediction_frames = {}
@@ -698,9 +709,7 @@ def main():
             "max_iter": args.max_iter,
             "early_stopping": args.early_stopping,
             "AUPRC_baseline_definition": "n_pos / (n_pos + n_neg)",
-            "AUPRC_adjusted_definition": (
-                "log2(AUPRC / AUPRC_baseline)"
-            ),
+            "AUPRC_adjusted_definition": ("log2(AUPRC / AUPRC_baseline)"),
             "missing_label_policy": (
                 "unlabeled training genes kept as all-zero rows"
                 if args.keep_unlabeled_training_genes

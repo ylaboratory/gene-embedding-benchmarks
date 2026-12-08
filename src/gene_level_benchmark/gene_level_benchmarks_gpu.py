@@ -8,7 +8,6 @@ import gc
 import os
 import sys
 
-
 GENE_LEVEL_SRC = Path(__file__).resolve().parent
 sys.path.insert(0, str(GENE_LEVEL_SRC))
 
@@ -24,6 +23,7 @@ def main() -> None:
     import cuml
     import cupy
     from cuml.svm import SVC as CuMLSVC
+
     if cupy.cuda.runtime.getDeviceCount() < 1:
         raise RuntimeError("No CUDA GPU is available")
 

@@ -11,7 +11,6 @@ import statsmodels.formula.api as smf
 from scipy.stats import chi2_contingency
 from statsmodels.stats.multitest import multipletests
 
-
 RESULTS_ROOT = Path(__file__).resolve().parents[2] / "results" / "tsvs"
 ANOVA_ROOT = RESULTS_ROOT / "anova"
 INPUT_PATH = ANOVA_ROOT / "anova_input.tsv"
@@ -58,10 +57,7 @@ def select_primary_analyses(data: pd.DataFrame) -> pd.DataFrame:
     selected = data[
         data["scope"].eq("intersect")
         & (
-            (
-                data["benchmark"].eq("single_gene")
-                & data["analysis"].eq("svm")
-            )
+            (data["benchmark"].eq("single_gene") & data["analysis"].eq("svm"))
             | (
                 data["benchmark"].eq("gene_pair")
                 & data["analysis"].str.startswith("svm:", na=False)
@@ -104,9 +100,7 @@ def validate_coverage(selected: pd.DataFrame) -> pd.DataFrame:
                 "status": "ok" if observed == tasks else "mismatch",
             }
         )
-    operations = set(
-        selected.loc[selected["benchmark"].eq("gene_pair"), "operation"]
-    )
+    operations = set(selected.loc[selected["benchmark"].eq("gene_pair"), "operation"])
     diagnostics.append(
         {
             "check": "gene_pair_operations",
@@ -135,17 +129,29 @@ def validate_coverage(selected: pd.DataFrame) -> pd.DataFrame:
         )
     }
     observed_ids = set(selected["analysis_id"])
-    diagnostics.append({
-        "check": "primary_analyses", "expected": len(expected_ids),
-        "observed": len(observed_ids),
-        "status": "ok" if observed_ids == expected_ids else "mismatch",
-    })
-    panels = selected.pivot_table(index="embedding", columns="analysis_id", values="score")
-    diagnostics.append({
-        "check": "complete_embedding_panels", "expected": "finite score for every analysis",
-        "observed": len(panels),
-        "status": "ok" if not panels.empty and not panels.isna().any(axis=None) else "mismatch",
-    })
+    diagnostics.append(
+        {
+            "check": "primary_analyses",
+            "expected": len(expected_ids),
+            "observed": len(observed_ids),
+            "status": "ok" if observed_ids == expected_ids else "mismatch",
+        }
+    )
+    panels = selected.pivot_table(
+        index="embedding", columns="analysis_id", values="score"
+    )
+    diagnostics.append(
+        {
+            "check": "complete_embedding_panels",
+            "expected": "finite score for every analysis",
+            "observed": len(panels),
+            "status": (
+                "ok"
+                if not panels.empty and not panels.isna().any(axis=None)
+                else "mismatch"
+            ),
+        }
+    )
     return pd.DataFrame(diagnostics)
 
 
@@ -173,12 +179,9 @@ def make_balanced_scores(
     pair = pair.drop(columns="n_operations")
 
     task_scores = pd.concat([single, pair, gene_set], ignore_index=True)
-    family_scores = (
-        task_scores.groupby(["embedding", "benchmark"], as_index=False)
-        .agg(
-            family_score=("within_analysis_percentile", "mean"),
-            n_tasks=("task", "nunique"),
-        )
+    family_scores = task_scores.groupby(["embedding", "benchmark"], as_index=False).agg(
+        family_score=("within_analysis_percentile", "mean"),
+        n_tasks=("task", "nunique"),
     )
     wide = family_scores.pivot(
         index="embedding", columns="benchmark", values="family_score"
@@ -206,17 +209,38 @@ def balanced_anova(data: pd.DataFrame) -> None:
     write_tsv(task_scores, "balanced_task_scores.tsv")
     write_tsv(family_scores, "balanced_benchmark_family_scores.tsv")
 
-    meta_columns = ["embedding", "algorithm_family", "modality", "dimension", "log2_dimension"]
+    meta_columns = [
+        "embedding",
+        "algorithm_family",
+        "modality",
+        "dimension",
+        "log2_dimension",
+    ]
     metadata = selected[meta_columns].drop_duplicates("embedding")
     scores = scores.merge(metadata, on="embedding", how="left")
     scores = scores.sort_values("overall_balanced_score", ascending=False)
     write_tsv(scores, "balanced_embedding_scores.tsv")
 
-    if len(scores) < 8 or scores["algorithm_family"].nunique() < 2 or scores["modality"].nunique() < 2:
-        diagnostics = pd.concat([diagnostics, pd.DataFrame([{
-            "check": "anova_sample", "status": "insufficient_rows_or_attributes",
-            "observed": len(scores),
-        }])], ignore_index=True)
+    if (
+        len(scores) < 8
+        or scores["algorithm_family"].nunique() < 2
+        or scores["modality"].nunique() < 2
+    ):
+        diagnostics = pd.concat(
+            [
+                diagnostics,
+                pd.DataFrame(
+                    [
+                        {
+                            "check": "anova_sample",
+                            "status": "insufficient_rows_or_attributes",
+                            "observed": len(scores),
+                        }
+                    ]
+                ),
+            ],
+            ignore_index=True,
+        )
         write_tsv(diagnostics, "balanced_anova_diagnostics.tsv")
         print("Skipped balanced ANOVA: insufficient embeddings or attribute levels")
         return
@@ -246,7 +270,12 @@ def balanced_anova(data: pd.DataFrame) -> None:
     )
 
     fit_data = scores.dropna(
-        subset=["overall_balanced_score", "algorithm_family", "modality", "log2_dimension"]
+        subset=[
+            "overall_balanced_score",
+            "algorithm_family",
+            "modality",
+            "log2_dimension",
+        ]
     )
     overall, fit = fit_anova(
         fit_data,
@@ -285,7 +314,9 @@ def balanced_anova(data: pd.DataFrame) -> None:
         except Exception as exc:
             within_diagnostics.append({**labels, "status": "failed", "error": str(exc)})
 
-    within = pd.concat(within_tables, ignore_index=True) if within_tables else pd.DataFrame()
+    within = (
+        pd.concat(within_tables, ignore_index=True) if within_tables else pd.DataFrame()
+    )
     if not within.empty:
         within = adjust_pvalues(within)
     write_tsv(within, "balanced_within_algorithm_family_anova.tsv")
@@ -306,18 +337,38 @@ def task_anovas(data: pd.DataFrame) -> None:
     grouping = ["benchmark", "scope", "task", "analysis"]
     for keys, group in data.groupby(grouping, dropna=False):
         labels = dict(zip(grouping, keys))
-        group = group.dropna(subset=["score", "algorithm_family", "modality", "log2_dimension"])
-        analyses = [("overall", group, "score ~ C(algorithm_family) + C(modality) + log2_dimension", labels)]
+        group = group.dropna(
+            subset=["score", "algorithm_family", "modality", "log2_dimension"]
+        )
+        analyses = [
+            (
+                "overall",
+                group,
+                "score ~ C(algorithm_family) + C(modality) + log2_dimension",
+                labels,
+            )
+        ]
         analyses.extend(
-            ("within_family", family_data, "score ~ C(modality) + log2_dimension", {**labels, "algorithm_family": family})
+            (
+                "within_family",
+                family_data,
+                "score ~ C(modality) + log2_dimension",
+                {**labels, "algorithm_family": family},
+            )
             for family, family_data in group.groupby("algorithm_family")
         )
         for kind, fit_data, formula, fit_labels in analyses:
-            status = {**fit_labels, "analysis_type": kind, "n_embeddings": len(fit_data)}
+            status = {
+                **fit_labels,
+                "analysis_type": kind,
+                "n_embeddings": len(fit_data),
+            }
             if len(fit_data) < (8 if kind == "overall" else 5) or (
                 kind == "within_family" and fit_data["modality"].nunique() < 2
             ):
-                diagnostics.append({**status, "status": "insufficient_rows_or_modalities"})
+                diagnostics.append(
+                    {**status, "status": "insufficient_rows_or_modalities"}
+                )
                 continue
             try:
                 table, fit = fit_anova(fit_data, formula)
@@ -327,12 +378,33 @@ def task_anovas(data: pd.DataFrame) -> None:
                     table[name] = value
                 table["n_embeddings"] = len(fit_data)
                 (overall if kind == "overall" else within).append(adjust_pvalues(table))
-                diagnostics.append({**status, "status": "ok", "r_squared": fit.rsquared, "adjusted_r_squared": fit.rsquared_adj})
+                diagnostics.append(
+                    {
+                        **status,
+                        "status": "ok",
+                        "r_squared": fit.rsquared,
+                        "adjusted_r_squared": fit.rsquared_adj,
+                    }
+                )
             except (ValueError, np.linalg.LinAlgError) as exc:
                 diagnostics.append({**status, "status": "failed", "error": str(exc)})
     columns = ["term", "sum_sq", "df", "F", "PR(>F)", "p_value_bh"]
-    write_tsv(pd.concat(overall, ignore_index=True) if overall else pd.DataFrame(columns=columns), "overall_modality_algorithm_anova.tsv")
-    write_tsv(pd.concat(within, ignore_index=True) if within else pd.DataFrame(columns=columns), "within_algorithm_family_anova.tsv")
+    write_tsv(
+        (
+            pd.concat(overall, ignore_index=True)
+            if overall
+            else pd.DataFrame(columns=columns)
+        ),
+        "overall_modality_algorithm_anova.tsv",
+    )
+    write_tsv(
+        (
+            pd.concat(within, ignore_index=True)
+            if within
+            else pd.DataFrame(columns=columns)
+        ),
+        "within_algorithm_family_anova.tsv",
+    )
     write_tsv(pd.DataFrame(diagnostics), "anova_diagnostics.tsv")
 
 

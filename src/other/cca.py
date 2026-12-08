@@ -1,9 +1,8 @@
 from sklearn.decomposition import PCA
+import argparse
+from pathlib import Path
 import numpy as np
-import matplotlib.pyplot as plt
-import seaborn as sns
 from sklearn.cross_decomposition import CCA
-import matplotlib.patches as mpatches
 from sklearn.preprocessing import StandardScaler
 import pandas as pd
 import glob
@@ -14,7 +13,7 @@ def apply_pca_to_embeddings(embeddings_dict, n_components=10):
     pca_embeddings = {}
     for name, embedding in embeddings_dict.items():
         embedding = StandardScaler().fit_transform(embedding)
-        pca = PCA(n_components=n_components)
+        pca = PCA(n_components=n_components, random_state=42)
         embedding_reduced = pca.fit_transform(embedding)
         pca_embeddings[name] = embedding_reduced
     return pca_embeddings
@@ -60,51 +59,33 @@ def align_embeddings(gene_lists, embeddings):
     return embeddings_aligned
 
 
-MOD_PATH = "data/embeddings/all_genes/"
-INTERSECT_PATH = "data/embeddings/intersect/"
-
-gene_lists, embeddings = process_intersect(INTERSECT_PATH)
-embeddings_aligned = align_embeddings(gene_lists, embeddings)
-
-embeddings_aligned_np = {
-    name: np.array(embedding) for name, embedding in embeddings_aligned.items()
-}
-embeddings_aligned_np_pca = apply_pca_to_embeddings(
-    embeddings_aligned_np, n_components=10
-)
-
-embedding_names = sorted(embeddings_aligned_np_pca.keys())
-n_embeddings = len(embedding_names)
-similarity_matrix = np.zeros((n_embeddings, n_embeddings))
-
-for i, name_i in enumerate(embedding_names):
-    for j, name_j in enumerate(embedding_names):
-        sim = compute_similarity(
-            embeddings_aligned_np_pca[name_i], embeddings_aligned_np_pca[name_j]
-        )
-        similarity_matrix[i, j] = sim
-        similarity_matrix[j, i] = sim
-
-sim_df = pd.DataFrame(similarity_matrix, index=embedding_names, columns=embedding_names)
-
-
-g = sns.clustermap(
-    sim_df,
-    annot=False,
-    cmap="vlag",
-    fmt=".4f",
-    square=True,
-    linewidths=0,
-    cbar_kws={"shrink": 0.5},
-    figsize=(20, 20),
-)
-
-g.fig.suptitle("Canonical Correlation Analysis Scores", fontsize=16)
-
-plt.setp(g.ax_heatmap.get_xticklabels(), rotation=90, ha="right", fontsize=20)
-plt.setp(g.ax_heatmap.get_yticklabels(), rotation=0, fontsize=20)
+def main():
+    root = Path(__file__).resolve().parents[2]
+    parser = argparse.ArgumentParser(description="Compare PCA-reduced gene embeddings by CCA.")
+    parser.add_argument("--embedding-root", type=Path, default=root / "data/embeddings/intersect")
+    parser.add_argument("--out", type=Path, default=root / "results/tsvs/cca_pca10.tsv")
+    parser.add_argument("--n-components", type=int, default=10)
+    args = parser.parse_args()
+    gene_lists, embeddings = process_intersect(str(args.embedding_root))
+    gene_lists = {k: v for k, v in gene_lists.items() if "+" not in Path(k).name}
+    embeddings = {k: v for k, v in embeddings.items() if k in gene_lists}
+    if not embeddings:
+        raise ValueError("No individual embeddings found")
+    aligned = align_embeddings(gene_lists, embeddings)
+    reduced = apply_pca_to_embeddings(
+        {Path(k).name: np.asarray(v) for k, v in aligned.items()}, args.n_components
+    )
+    names = sorted(reduced)
+    matrix = np.zeros((len(names), len(names)))
+    for i, name_i in enumerate(names):
+        for j, name_j in enumerate(names):
+            score = compute_similarity(reduced[name_i], reduced[name_j])
+            matrix[i, j] = score
+            matrix[j, i] = score
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    pd.DataFrame(matrix, index=names, columns=names).to_csv(args.out, sep="\t", index_label="embedding")
+    print(f"Saved {args.out}")
 
 
-plt.savefig("y_summary_cc_weighted_heatmap.pdf", format="pdf", bbox_inches="tight")
-
-plt.show()
+if __name__ == "__main__":
+    main()

@@ -1,5 +1,6 @@
 import pandas as pd
 import mygene
+from pathlib import Path
 
 
 def process_embedding_files(
@@ -12,7 +13,7 @@ def process_embedding_files(
 
     for file in file_names:
         if file.endswith(".csv"):
-            filename = base_path + file
+            filename = Path(base_path) / file
             df = pd.read_csv(filename)
             print(f"Processing {file}...")
 
@@ -45,6 +46,7 @@ def process_embedding_files(
             )
             df_grouped.sort_values("index", inplace=True)
             df_grouped.drop(columns=["index"], inplace=True)
+            df_grouped["entrezgene"] = df_grouped["entrezgene"].astype(int).astype(str)
             print(df_grouped.shape)
 
             processed_dfs[file] = df_grouped

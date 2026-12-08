@@ -1,4 +1,6 @@
 import os
+import argparse
+from pathlib import Path
 import glob
 import numpy as np
 import pandas as pd
@@ -7,14 +9,6 @@ import matplotlib.pyplot as plt
 import matplotlib.patches as mpatches
 from sklearn.decomposition import PCA
 from sklearn.cross_decomposition import CCA
-
-# Paths
-MOD_PATH = "data/embeddings/all_genes/"
-INTERSECT_PATH = "data/embeddings/intersect/"
-META_FILE = "data/embed_meta.csv"
-RESULTS_PATH = "results/plots/"
-os.makedirs(RESULTS_PATH, exist_ok=True)
-
 
 # Collect gene sets from raw embedding data
 def collect_gene_sets(mod_path):
@@ -139,43 +133,16 @@ def compute_similarity(emb1, emb2):
 
 
 if __name__ == "__main__":
-    # Collect gene sets
-    genes_dict = collect_gene_sets(MOD_PATH)
-    print("Gene sets collected.")
-
-    # Compute Jaccard matrix
+    root = Path(__file__).resolve().parents[2]
+    parser = argparse.ArgumentParser(description="Compare gene coverage across embeddings.")
+    parser.add_argument("--embedding-root", type=Path, default=root / "data/embeddings/all_genes")
+    parser.add_argument("--out", type=Path, default=root / "results/tsvs/jaccard_genes.tsv")
+    args = parser.parse_args()
+    genes_dict = collect_gene_sets(str(args.embedding_root))
+    genes_dict = {k: v for k, v in genes_dict.items() if "+" not in k}
+    if not genes_dict:
+        raise ValueError("No individual embedding gene lists found")
     jaccard_df = compute_jaccard_matrix(genes_dict)
-    plot_heatmap(
-        jaccard_df,
-        "Jaccard Index of Genes Heatmap",
-        f"{RESULTS_PATH}/jaccard_index_of_genes.pdf",
-    )
-    print("Jaccard heatmap plotted.")
-
-    # Process intersect folder
-    gene_lists, embeddings = process_intersect(INTERSECT_PATH)
-    embeddings_aligned = align_embeddings(gene_lists, embeddings)
-
-    # Compute correlation matrices and weighted Jaccard
-    gene_correlation_matrices = {
-        subfolder: embedding.transpose().corr(method="pearson").fillna(0)
-        for subfolder, embedding in embeddings_aligned.items()
-    }
-
-    scaled_correlation_vectors = {
-        subfolder: (gene_corr.values[np.triu_indices(len(gene_corr), k=1)] + 1) / 2
-        for subfolder, gene_corr in gene_correlation_matrices.items()
-    }
-
-    wj_sim_df = compute_weighted_jaccard(scaled_correlation_vectors)
-    wj_sim_df_clean = wj_sim_df.copy()
-
-    # Clean names and plot
-    wj_sim_df_clean.index = wj_sim_df_clean.index.map(clean_subfolder_name)
-    wj_sim_df_clean.columns = wj_sim_df_clean.columns.map(clean_subfolder_name)
-    plot_heatmap(
-        wj_sim_df_clean,
-        "Weighted Jaccard Similarity of Gene Correlations",
-        f"{RESULTS_PATH}/summary_weighted_heatmap.pdf",
-    )
-    print("Weighted Jaccard heatmap plotted.")
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    jaccard_df.to_csv(args.out, sep="\t", index_label="embedding")
+    print(f"Saved {args.out}")

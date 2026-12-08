@@ -34,3 +34,14 @@ ipython_config.py
 ###### Windows
 Thumbs.db
 Thumbs.db:encryptable
+
+# Downloaded inputs and generated outputs
+data/embeddings/
+data/ANDES/
+results/raw/
+results/plots/*
+!results/plots/README.md
+logs/
+*.out
+*.err
+.venv/
